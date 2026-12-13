@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="114" viewBox="0 0 300 114">
+  <defs>
+    <linearGradient id="header" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F8FBFD"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#142B4A"/><stop offset="1" stop-color="#0B5262"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="114" fill="url(#header)"/>
+  <rect y="110" width="300" height="4" fill="#16A39A"/>
+  <g transform="translate(16 17) scale(.15625)">
+    <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+    <path d="M105 174c56-22 108-13 151 17v193c-43-29-95-38-151-16z" fill="#FFFFFF"/>
+    <path d="M407 174c-56-22-108-13-151 17v193c43-29 95-38 151-16z" fill="#B9EEE4"/>
+    <path d="M256 191v193" fill="none" stroke="#D69F43" stroke-width="13" stroke-linecap="round"/>
+    <path d="M133 218c37-10 72-7 102 8M133 257c37-10 72-7 102 8M277 226c30-15 65-18 102-8M277 265c30-15 65-18 102-8" fill="none" stroke="#356B76" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <text x="78" y="54" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="1.1" fill="#142B4A">MALZAMA</text>
+  <text x="79" y="77" font-family="DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="500" letter-spacing="1.2" fill="#527082">LIBRARY · PRINT · SALES</text>
+  <circle cx="278" cy="28" r="6" fill="#E6B75A"/>
+</svg>

@@ -44,7 +44,8 @@
     "asar": true,
     "npmRebuild": false,
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "assets/installer"
     },
     "files": [
       "desktop/**",
@@ -60,6 +61,7 @@
     ],
     "artifactName": "MALZAMA-Setup-${version}-${arch}.${ext}",
     "win": {
+      "icon": "icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -73,7 +75,13 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "MALZAMA"
+      "shortcutName": "MALZAMA",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeader": "installerHeader.bmp",
+      "installerSidebar": "installerSidebar.bmp",
+      "installerLanguages": ["en_US", "ar_SA"],
+      "displayLanguageSelector": true
     }
   }
 }

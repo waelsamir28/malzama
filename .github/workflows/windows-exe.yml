@@ -48,6 +48,9 @@ jobs:
 
       - name: Create Windows installer EXE
         shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: |
           $logPath = Join-Path $env:RUNNER_TEMP "electron-builder.log"
           npx electron-builder --win nsis --x64 --publish never 2>&1 | Tee-Object -FilePath $logPath

@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Cairo Variable", "Cairo", system-ui, sans-serif;
+  --color-navy: #172554;
+  --color-royal: #2563eb;
+  --color-accent: #f59e0b;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+}
+
+:root {
+  --bg: #f5f7fb;
+  --surface: #ffffff;
+  --ink: #172033;
+  --muted: #718096;
+  --line: #e2e8f0;
+  --soft: #eef3ff;
+  --shadow: 0 1px 2px rgba(23, 37, 84, 0.06), 0 8px 24px rgba(23, 37, 84, 0.06);
+}
+
+.dark {
+  --bg: #0a1020;
+  --surface: #111a2e;
+  --ink: #e7ecf5;
+  --muted: #90a0b9;
+  --line: #22304b;
+  --soft: #172540;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
+    box-shadow: var(--shadow);
+  }
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-royal bg-royal text-white hover:bg-blue-700;
+  }
+  .btn-accent {
+    @apply border-accent bg-accent text-navy hover:bg-amber-400;
+  }
+  .btn-danger {
+    @apply border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+  .input {
+    @apply w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition placeholder:text-muted focus:border-royal focus:ring-2 focus:ring-royal/20;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold text-muted;
+  }
+  .th {
+    @apply whitespace-nowrap px-3 py-2.5 text-right text-xs font-bold text-muted;
+  }
+  .td {
+    @apply px-3 py-2.5 text-sm;
+  }
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold;
+  }
+}
+
+/* غلاف الكتاب بتأثير كعب الكتاب */
+.book-cover {
+  position: relative;
+  border-radius: 4px 10px 10px 4px;
+  box-shadow: 0 10px 20px -8px rgba(15, 23, 42, 0.5), inset 6px 0 8px -4px rgba(0, 0, 0, 0.35), inset -2px 0 0 rgba(255, 255, 255, 0.15);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.book-hover:hover .book-cover {
+  transform: translateY(-8px) rotate(-1.5deg);
+  box-shadow: 0 22px 28px -10px rgba(15, 23, 42, 0.55), inset 6px 0 8px -4px rgba(0, 0, 0, 0.35);
+}
+
+.shelf-board {
+  height: 14px;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, #c58b4a 0%, #a8702f 55%, #8a5a24 100%);
+  box-shadow: 0 10px 14px -6px rgba(0, 0, 0, 0.35);
+}
+.dark .shelf-board {
+  background: linear-gradient(180deg, #5a4630 0%, #46351f 60%, #35280f 100%);
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: fadeUp 0.35s ease both;
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.floaty {
+  animation: floaty 6s ease-in-out infinite;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 8px;
+}

@@ -1,24 +1,36 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import fs from "node:fs";
+import path from "node:path";
 
-const databaseUrl = process.env.DATABASE_URL;
-
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
-}
+const dataDir = process.env.MALZAMA_DATA_DIR || path.join(process.cwd(), "MALZAMA-DATA");
+export const databasePath = process.env.MALZAMA_DB_PATH || path.join(dataDir, "malzama.sqlite");
+fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
 const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
+  __malzamaSqlite?: Database.Database;
 };
 
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
+export const sqlite =
+  globalForDb.__malzamaSqlite ??
+  new Database(databasePath, {
+    timeout: 5_000,
   });
 
+sqlite.pragma("journal_mode = WAL");
+sqlite.pragma("foreign_keys = ON");
+sqlite.pragma("busy_timeout = 5000");
+
 if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
+  globalForDb.__malzamaSqlite = sqlite;
 }
 
-export const db = drizzle(pool);
+export const db = drizzle(sqlite);
+
+// Migrations are shipped next to the standalone Next.js server in the Windows installer.
+const migrationsFolder = path.join(process.cwd(), "drizzle");
+if (!fs.existsSync(path.join(migrationsFolder, "meta", "_journal.json"))) {
+  throw new Error(`MALZAMA database migrations were not found: ${migrationsFolder}`);
+}
+migrate(db, { migrationsFolder });

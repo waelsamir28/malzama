@@ -22,7 +22,8 @@ export default async function OrdersPage() {
         db.select({ orderId: printJobs.orderId }).from(printJobs).where(inArray(printJobs.orderId, ids)),
       ])
     : [[], [], []];
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const view: OrderView[] = rows.map(({ o, customer }) => ({
     id: o.id,
     number: o.number,
@@ -33,7 +34,7 @@ export default async function OrdersPage() {
     total: o.total,
     discount: o.discount,
     cost: o.cost,
-    createdAt: o.createdAt.toISOString(),
+    createdAt: new Date(o.createdAt).toISOString(),
     notes: o.notes,
     late: !!o.dueDate && o.dueDate < today && !["delivered", "cancelled"].includes(o.status),
     invoiceId: invs.find((i) => i.orderId === o.id)?.id ?? null,

@@ -31,9 +31,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         total: i.total,
         paid: i.paid,
         notes: i.notes,
-        createdAt: i.createdAt.toISOString(),
+        createdAt: new Date(i.createdAt).toISOString(),
         items: items.map((x) => ({ id: x.id, description: x.description, qty: x.qty, unitPrice: x.unitPrice, total: x.total })),
-        payments: pays.map((p) => ({ id: p.id, amount: p.amount, method: p.method, note: p.note, createdAt: p.createdAt.toISOString() })),
+        payments: pays.map((p) => ({ id: p.id, amount: p.amount, method: p.method, note: p.note, createdAt: new Date(p.createdAt).toISOString() })),
       }}
       biz={{ name: s.businessName, phone: s.businessPhone, address: s.businessAddress, footer: s.invoiceFooter, cur: s.currency, support: `الدعم الفني: ${s.supportName} ${s.supportPhone}` }}
     />

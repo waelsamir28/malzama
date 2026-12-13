@@ -18,7 +18,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   ]);
   return (
     <SalesClient
-      rows={rows.map(({ i, customer }) => ({ id: i.id, number: i.number, customer, kind: i.kind, status: i.status, total: i.total, paid: i.paid, createdAt: i.createdAt.toISOString() }))}
+      rows={rows.map(({ i, customer }) => ({ id: i.id, number: i.number, customer, kind: i.kind, status: i.status, total: i.total, paid: i.paid, createdAt: new Date(i.createdAt).toISOString() }))}
       customers={custs}
       cur={s.currency}
       openNew={sp.new === "1"}

@@ -11,9 +11,9 @@ export default async function TeachersPage() {
       phone: teachers.phone,
       specialty: teachers.specialty,
       notes: teachers.notes,
-      booksCount: sql<number>`(select count(*)::int from ${books} where ${books.teacherId} = ${teachers.id})`,
-      printCount: sql<number>`(select coalesce(sum(${books.printCount}),0)::int from ${books} where ${books.teacherId} = ${teachers.id})`,
-      ordersCount: sql<number>`(select count(distinct ${orderItems.orderId})::int from ${orderItems} where ${orderItems.teacherName} = ${teachers.name})`,
+      booksCount: sql<number>`(select count(*) from ${books} where ${books.teacherId} = ${teachers.id})`,
+      printCount: sql<number>`(select coalesce(sum(${books.printCount}),0) from ${books} where ${books.teacherId} = ${teachers.id})`,
+      ordersCount: sql<number>`(select count(distinct ${orderItems.orderId}) from ${orderItems} where ${orderItems.teacherName} = ${teachers.name})`,
     })
     .from(teachers)
     .orderBy(teachers.name);

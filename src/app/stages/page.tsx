@@ -5,7 +5,7 @@ import { EntityManager } from "@/components/EntityManager";
 
 export default async function StagesPage() {
   const rows = await db
-    .select({ id: stages.id, name: stages.name, sortOrder: stages.sortOrder, gradesCount: sql<number>`count(${grades.id})::int` })
+    .select({ id: stages.id, name: stages.name, sortOrder: stages.sortOrder, gradesCount: sql<number>`count(${grades.id})` })
     .from(stages)
     .leftJoin(grades, eq(grades.stageId, stages.id))
     .groupBy(stages.id)

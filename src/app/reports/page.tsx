@@ -6,26 +6,25 @@ import { PageHeader } from "@/components/ui";
 import { ReportTable, PrintButton } from "@/components/ReportTable";
 import { MOVE_KIND, ORDER_STATUS } from "@/lib/entities";
 
-async function q<T>(query: ReturnType<typeof sql>): Promise<T[]> {
-  const r = await db.execute(query);
-  return r.rows as T[];
+function q<T>(query: ReturnType<typeof sql>): T[] {
+  return db.all<T>(query);
 }
 
 export default async function ReportsPage() {
   const s = await getSettings();
   const m = (v: number | string | null) => fmtMoney(Number(v ?? 0), s.currency);
   const [daily, monthly, profit, paper, consumption, topBooks, topTeachers, late, custBal, supBal, moves] = await Promise.all([
-    q<{ d: string; c: number; t: number; p: number }>(sql`select to_char(created_at::date,'YYYY-MM-DD') d, count(*)::int c, sum(total)::float t, sum(paid)::float p from invoices where status<>'cancelled' and created_at > now() - interval '14 days' group by 1 order by 1 desc`),
-    q<{ d: string; c: number; t: number; p: number }>(sql`select to_char(created_at,'YYYY-MM') d, count(*)::int c, sum(total)::float t, sum(paid)::float p from invoices where status<>'cancelled' and created_at > now() - interval '12 months' group by 1 order by 1 desc`),
-    q<{ d: string; c: number; rev: number; cost: number }>(sql`select to_char(created_at,'YYYY-MM') d, count(*)::int c, sum(total)::float rev, sum(cost)::float cost from orders where status<>'cancelled' group by 1 order by 1 desc limit 12`),
-    q<{ d: string; sheets: number; cost: number; pages: number }>(sql`select to_char(o.created_at,'YYYY-MM') d, sum(i.sheets)::int sheets, sum(i.unit_cost*i.qty)::float cost, sum(i.pages*i.qty)::int pages from order_items i join orders o on o.id=i.order_id where o.status<>'cancelled' group by 1 order by 1 desc limit 12`),
-    q<{ name: string; unit: string; qty: number }>(sql`select m.name, m.unit, abs(sum(s.qty))::float qty from stock_movements s join materials m on m.id=s.material_id where s.kind='issue' group by m.name, m.unit order by 3 desc`),
-    q<{ title: string; teacher: string | null; print_count: number }>(sql`select b.title, t.name teacher, b.print_count from books b left join teachers t on t.id=b.teacher_id where b.print_count>0 order by b.print_count desc limit 10`),
-    q<{ teacher: string; orders: number; copies: number }>(sql`select teacher_name teacher, count(distinct order_id)::int orders, sum(qty)::int copies from order_items where teacher_name is not null group by 1 order by 2 desc, 3 desc limit 10`),
-    q<{ number: string; student: string | null; due: string; status: string; total: number }>(sql`select number, student_name student, to_char(due_date,'YYYY-MM-DD') due, status, total::float from orders where due_date < current_date and status not in ('delivered','cancelled') order by due_date`),
-    q<{ name: string; total: number; paid: number }>(sql`select c.name, coalesce(sum(i.total),0)::float total, coalesce(sum(i.paid),0)::float paid from customers c join invoices i on i.customer_id=c.id and i.status<>'cancelled' group by c.name having sum(i.total)-sum(i.paid) > 0 order by sum(i.total)-sum(i.paid) desc`),
-    q<{ name: string; total: number; paid: number }>(sql`select s.name, coalesce(sum(m.total_cost),0)::float total, coalesce(sum(m.paid),0)::float paid from suppliers s join stock_movements m on m.supplier_id=s.id and m.kind='purchase' group by s.name having sum(m.total_cost)-sum(m.paid) > 0 order by sum(m.total_cost)-sum(m.paid) desc`),
-    q<{ d: string; material: string; kind: string; qty: number }>(sql`select to_char(s.created_at,'YYYY-MM-DD') d, m.name material, s.kind, s.qty::float qty from stock_movements s join materials m on m.id=s.material_id order by s.id desc limit 50`),
+    q<{ d: string; c: number; t: number; p: number }>(sql`select strftime('%Y-%m-%d', created_at) as d, count(*) as c, coalesce(sum(total), 0) as t, coalesce(sum(paid), 0) as p from invoices where status <> 'cancelled' and julianday(created_at) > julianday('now', '-14 days') group by d order by d desc`),
+    q<{ d: string; c: number; t: number; p: number }>(sql`select strftime('%Y-%m', created_at) as d, count(*) as c, coalesce(sum(total), 0) as t, coalesce(sum(paid), 0) as p from invoices where status <> 'cancelled' and julianday(created_at) > julianday('now', '-12 months') group by d order by d desc`),
+    q<{ d: string; c: number; rev: number; cost: number }>(sql`select strftime('%Y-%m', created_at) as d, count(*) as c, coalesce(sum(total), 0) as rev, coalesce(sum(cost), 0) as cost from orders where status <> 'cancelled' group by d order by d desc limit 12`),
+    q<{ d: string; sheets: number; cost: number; pages: number }>(sql`select strftime('%Y-%m', o.created_at) as d, coalesce(sum(i.sheets), 0) as sheets, coalesce(sum(i.unit_cost * i.qty), 0) as cost, coalesce(sum(i.pages * i.qty), 0) as pages from order_items i join orders o on o.id = i.order_id where o.status <> 'cancelled' group by d order by d desc limit 12`),
+    q<{ name: string; unit: string; qty: number }>(sql`select m.name, m.unit, abs(sum(s.qty)) as qty from stock_movements s join materials m on m.id = s.material_id where s.kind = 'issue' group by m.name, m.unit order by qty desc`),
+    q<{ title: string; teacher: string | null; print_count: number }>(sql`select b.title, t.name as teacher, b.print_count from books b left join teachers t on t.id = b.teacher_id where b.print_count > 0 order by b.print_count desc limit 10`),
+    q<{ teacher: string; orders: number; copies: number }>(sql`select teacher_name as teacher, count(distinct order_id) as orders, sum(qty) as copies from order_items where teacher_name is not null group by teacher_name order by orders desc, copies desc limit 10`),
+    q<{ number: string; student: string | null; due: string; status: string; total: number }>(sql`select number, student_name as student, due_date as due, status, total from orders where due_date < date('now', 'localtime') and status not in ('delivered', 'cancelled') order by due_date`),
+    q<{ name: string; total: number; paid: number }>(sql`select c.name, coalesce(sum(i.total), 0) as total, coalesce(sum(i.paid), 0) as paid from customers c join invoices i on i.customer_id = c.id and i.status <> 'cancelled' group by c.name having sum(i.total) - sum(i.paid) > 0 order by sum(i.total) - sum(i.paid) desc`),
+    q<{ name: string; total: number; paid: number }>(sql`select s.name, coalesce(sum(m.total_cost), 0) as total, coalesce(sum(m.paid), 0) as paid from suppliers s join stock_movements m on m.supplier_id = s.id and m.kind = 'purchase' group by s.name having sum(m.total_cost) - sum(m.paid) > 0 order by sum(m.total_cost) - sum(m.paid) desc`),
+    q<{ d: string; material: string; kind: string; qty: number }>(sql`select strftime('%Y-%m-%d', s.created_at) as d, m.name as material, s.kind, s.qty from stock_movements s join materials m on m.id = s.material_id order by s.id desc limit 50`),
   ]);
 
   return (

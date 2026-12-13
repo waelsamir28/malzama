@@ -44,7 +44,7 @@ export async function saveBook(id: number | null, v: Record<string, string>): Pr
     printNotes: (v.printNotes ?? "").trim() || null,
     status: v.status || "available",
     coverColor: v.coverColor || "#2563EB",
-    updatedAt: new Date(),
+    updatedAt: new Date().toISOString(),
   };
   try {
     if (id) {
@@ -88,7 +88,7 @@ export async function savePart(bookId: number, partId: number | null, v: { name:
   if (partId) {
     await db.update(bookParts).set({ name: v.name.trim(), fromPage: v.from, toPage: v.to, pages }).where(eq(bookParts.id, partId));
   } else {
-    const [m] = await db.select({ n: sql<number>`coalesce(max(${bookParts.partNo}),0)::int` }).from(bookParts).where(eq(bookParts.bookId, bookId));
+    const [m] = await db.select({ n: sql<number>`coalesce(max(${bookParts.partNo}),0)` }).from(bookParts).where(eq(bookParts.bookId, bookId));
     await db.insert(bookParts).values({ bookId, partNo: m.n + 1, name: v.name.trim(), fromPage: v.from, toPage: v.to, pages });
   }
   refresh(bookId);
@@ -105,20 +105,22 @@ export async function deletePart(bookId: number, partId: number): Promise<Result
 export async function saveSplitParts(bookId: number, ranges: Range[], total: number, replace: boolean): Promise<Result> {
   const chk = checkRanges(ranges, total);
   if (!chk.ok) return { ok: false, error: chk.errors[0] };
-  await db.transaction(async (tx) => {
-    if (replace) await tx.delete(bookParts).where(eq(bookParts.bookId, bookId));
-    const [m] = await tx.select({ n: sql<number>`coalesce(max(${bookParts.partNo}),0)::int` }).from(bookParts).where(eq(bookParts.bookId, bookId));
-    await tx.insert(bookParts).values(
-      ranges.map((r, i) => ({
-        bookId,
-        partNo: m.n + i + 1,
-        name: r.name || `الجزء ${m.n + i + 1}`,
-        fromPage: r.from,
-        toPage: r.to,
-        pages: r.to - r.from + 1,
-      })),
-    );
-    if (total) await tx.update(books).set({ pages: total, updatedAt: new Date() }).where(eq(books.id, bookId));
+  await db.transaction((tx) => {
+    if (replace) tx.delete(bookParts).where(eq(bookParts.bookId, bookId)).run();
+    const maxPartNo = tx.select({ n: sql<number>`coalesce(max(${bookParts.partNo}), 0)` }).from(bookParts).where(eq(bookParts.bookId, bookId)).get()?.n ?? 0;
+    if (ranges.length) {
+      tx.insert(bookParts).values(
+        ranges.map((r, i) => ({
+          bookId,
+          partNo: maxPartNo + i + 1,
+          name: r.name || `الجزء ${maxPartNo + i + 1}`,
+          fromPage: r.from,
+          toPage: r.to,
+          pages: r.to - r.from + 1,
+        })),
+      ).run();
+    }
+    if (total) tx.update(books).set({ pages: total, updatedAt: new Date().toISOString() }).where(eq(books.id, bookId)).run();
   });
   await logActivity("info", `تقسيم PDF وحفظ ${ranges.length} جزء للكتاب رقم ${bookId}`);
   refresh(bookId);
@@ -129,10 +131,10 @@ export async function restoreVersion(bookId: number, versionId: number): Promise
   const [ver] = await db.select().from(bookVersions).where(and(eq(bookVersions.id, versionId), eq(bookVersions.bookId, bookId)));
   const [book] = await db.select().from(books).where(eq(books.id, bookId));
   if (!ver || !book) return { ok: false, error: "الإصدار غير موجود" };
-  await db.transaction(async (tx) => {
-    if (book.pdfPath) await tx.insert(bookVersions).values({ bookId, path: book.pdfPath, pages: book.pages, note: "نسخة قبل الاستعادة" });
-    await tx.delete(bookVersions).where(eq(bookVersions.id, versionId));
-    await tx.update(books).set({ pdfPath: ver.path, pages: ver.pages || book.pages, updatedAt: new Date() }).where(eq(books.id, bookId));
+  await db.transaction((tx) => {
+    if (book.pdfPath) tx.insert(bookVersions).values({ bookId, path: book.pdfPath, pages: book.pages, note: "نسخة قبل الاستعادة" }).run();
+    tx.delete(bookVersions).where(eq(bookVersions.id, versionId)).run();
+    tx.update(books).set({ pdfPath: ver.path, pages: ver.pages || book.pages, updatedAt: new Date().toISOString() }).where(eq(books.id, bookId)).run();
   });
   await logActivity("info", `استعادة إصدار سابق من ملف: ${book.title}`);
   refresh(bookId);

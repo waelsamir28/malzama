@@ -24,7 +24,7 @@ export default async function InventoryPage() {
   return (
     <InventoryClient
       materials={mats.map(({ m, supplier }) => ({ id: m.id, name: m.name, category: m.category, unit: m.unit, quantity: m.quantity, reorderLevel: m.reorderLevel, unitCost: m.unitCost, supplierId: m.supplierId, supplier }))}
-      moves={moves.map(({ mv, material, supplier }) => ({ id: mv.id, material, kind: mv.kind, qty: mv.qty, totalCost: mv.totalCost, paid: mv.paid, note: mv.note, supplier, createdAt: mv.createdAt.toISOString() }))}
+      moves={moves.map(({ mv, material, supplier }) => ({ id: mv.id, material, kind: mv.kind, qty: mv.qty, totalCost: mv.totalCost, paid: mv.paid, note: mv.note, supplier, createdAt: new Date(mv.createdAt).toISOString() }))}
       suppliers={sups}
       cur={s.currency}
     />

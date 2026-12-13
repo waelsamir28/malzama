@@ -11,13 +11,13 @@ export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
   const s = await getSettings();
-  const n = sql<number>`count(*)::int`;
+  const n = sql<number>`count(*)`;
   const [bookAgg, [partAgg], [ordersToday], [salesToday], [revenue], [openOrders], [activeJobs], low, acts, latest] = await Promise.all([
-    db.select({ c: n, pages: sql<number>`coalesce(sum(${books.pages}),0)::int` }).from(books),
+    db.select({ c: n, pages: sql<number>`coalesce(sum(${books.pages}), 0)` }).from(books),
     db.select({ c: n }).from(bookParts),
-    db.select({ c: n }).from(orders).where(sql`${orders.createdAt}::date = current_date`),
-    db.select({ t: sql<number>`coalesce(sum(${invoices.total}),0)::float` }).from(invoices).where(sql`${invoices.createdAt}::date = current_date and ${invoices.status} <> 'cancelled'`),
-    db.select({ t: sql<number>`coalesce(sum(${payments.amount}),0)::float` }).from(payments),
+    db.select({ c: n }).from(orders).where(sql`date(${orders.createdAt}, 'localtime') = date('now', 'localtime')`),
+    db.select({ t: sql<number>`coalesce(sum(${invoices.total}), 0)` }).from(invoices).where(sql`date(${invoices.createdAt}, 'localtime') = date('now', 'localtime') and ${invoices.status} <> 'cancelled'`),
+    db.select({ t: sql<number>`coalesce(sum(${payments.amount}), 0)` }).from(payments),
     db.select({ c: n }).from(orders).where(notInArray(orders.status, ["delivered", "cancelled"])),
     db.select({ c: n }).from(printJobs).where(notInArray(printJobs.status, ["completed", "cancelled", "failed"])),
     db.select().from(materials).where(lte(materials.quantity, materials.reorderLevel)),
@@ -98,7 +98,7 @@ export default async function Dashboard() {
               <li key={a.id} className="flex items-start gap-2.5 text-sm">
                 <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${kindDot[a.kind] ?? "bg-slate-400"}`} />
                 <span className="flex-1">{a.text}</span>
-                <span className="shrink-0 text-xs text-muted">{a.createdAt.toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="shrink-0 text-xs text-muted">{new Date(a.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
               </li>
             ))}
           </ul>

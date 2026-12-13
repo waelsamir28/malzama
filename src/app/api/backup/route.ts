@@ -1,23 +1,72 @@
 import fs from "node:fs";
 import path from "node:path";
-import { sql } from "drizzle-orm";
-import { db, pool } from "@/db";
+import { sqlite } from "@/db";
 import { BACKUP_TABLES } from "@/db/schema";
 import { DIRS, ensureDirs } from "@/lib/storage";
 import { logActivity } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const FORMAT = "malzama-backup-v1";
+type BackupRow = Record<string, unknown>;
+type ParsedBackup = { format?: string; tables?: Record<string, unknown> };
+
+function readTables(): Record<string, unknown[]> {
+  const tables: Record<string, unknown[]> = {};
+  for (const table of BACKUP_TABLES) {
+    tables[table] = sqlite.prepare(`select * from "${table}"`).all();
+  }
+  return tables;
+}
+
+function validateTables(tables: Record<string, unknown>) {
+  for (const table of BACKUP_TABLES) {
+    const rows = tables[table];
+    if (!Array.isArray(rows)) return `النسخة ناقصة: الجدول ${table} غير موجود`;
+
+    const allowedColumns = new Set(
+      (sqlite.pragma(`table_info("${table}")`) as { name: string }[]).map((column) => column.name),
+    );
+    for (const row of rows) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return `بيانات غير صحيحة في الجدول ${table}`;
+      const unknownColumn = Object.keys(row).find((column) => !allowedColumns.has(column));
+      if (unknownColumn) return `النسخة تحتوي على عمود غير معروف في ${table}: ${unknownColumn}`;
+    }
+  }
+  return null;
+}
+
+function restoreTables(tables: Record<string, unknown[]>) {
+  const apply = sqlite.transaction(() => {
+    // احذف التابع قبل الأصل حتى تظل قيود العلاقات سليمة.
+    for (const table of [...BACKUP_TABLES].reverse()) {
+      sqlite.prepare(`delete from "${table}"`).run();
+      if (table !== "settings") sqlite.prepare("delete from sqlite_sequence where name = ?").run(table);
+    }
+
+    for (const table of BACKUP_TABLES) {
+      const rows = tables[table] as BackupRow[];
+      for (const row of rows) {
+        const columns = Object.keys(row);
+        if (!columns.length) continue;
+        const quotedColumns = columns.map((column) => `"${column}"`).join(", ");
+        const placeholders = columns.map(() => "?").join(", ");
+        const insert = sqlite.prepare(`insert into "${table}" (${quotedColumns}) values (${placeholders})`);
+        const values = columns.map((column) => {
+          const value = row[column];
+          return typeof value === "boolean" ? Number(value) : value;
+        });
+        insert.run(...values);
+      }
+    }
+  });
+  apply();
+}
 
 export async function GET(req: Request) {
   const save = new URL(req.url).searchParams.get("save") === "1";
-  const data: Record<string, unknown[]> = {};
-  for (const t of BACKUP_TABLES) {
-    const res = await pool.query(`select * from "${t}"`);
-    data[t] = res.rows;
-  }
-  const payload = JSON.stringify({ format: FORMAT, createdAt: new Date().toISOString(), tables: data });
+  const payload = JSON.stringify({ format: FORMAT, createdAt: new Date().toISOString(), tables: readTables() });
   const name = `MALZAMA-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   if (save) {
     try {
@@ -36,48 +85,38 @@ export async function GET(req: Request) {
   });
 }
 
-// استعادة نسخة: تحقق كامل ثم استبدال داخل Transaction واحدة (تُلغى كلها عند أي خطأ)
+// استعادة نسخة: نتحقق من كل الصفوف والأعمدة قبل الاستبدال، ثم ننفذ العملية كوحدة واحدة.
 export async function POST(req: Request) {
-  let parsed: { format?: string; tables?: Record<string, unknown[]> };
+  let parsed: ParsedBackup;
   try {
-    parsed = JSON.parse(await req.text());
+    parsed = JSON.parse(await req.text()) as ParsedBackup;
   } catch {
     return Response.json({ ok: false, error: "ملف النسخة الاحتياطية تالف" }, { status: 422 });
   }
-  if (parsed.format !== FORMAT || !parsed.tables) return Response.json({ ok: false, error: "هذا الملف ليس نسخة MALZAMA صالحة" }, { status: 422 });
-  for (const t of BACKUP_TABLES) if (!Array.isArray(parsed.tables[t])) return Response.json({ ok: false, error: `النسخة ناقصة: الجدول ${t} غير موجود` }, { status: 422 });
+  if (parsed.format !== FORMAT || !parsed.tables) {
+    return Response.json({ ok: false, error: "هذا الملف ليس نسخة MALZAMA صالحة" }, { status: 422 });
+  }
+  const validationError = validateTables(parsed.tables);
+  if (validationError) return Response.json({ ok: false, error: validationError }, { status: 422 });
 
-  // نسخة أمان قبل الاستبدال
+  // نسخة أمان قبل الاستبدال.
   try {
     ensureDirs();
-    const safety: Record<string, unknown[]> = {};
-    for (const t of BACKUP_TABLES) safety[t] = (await pool.query(`select * from "${t}"`)).rows;
     fs.writeFileSync(
       path.join(DIRS.backupsManual, `pre-restore-${Date.now()}.json`),
-      JSON.stringify({ format: FORMAT, createdAt: new Date().toISOString(), tables: safety }),
+      JSON.stringify({ format: FORMAT, createdAt: new Date().toISOString(), tables: readTables() }),
     );
   } catch (e) {
     console.error("pre-restore backup failed", e);
   }
 
-  const client = await pool.connect();
   try {
-    await client.query("begin");
-    await client.query(`truncate ${BACKUP_TABLES.map((t) => `"${t}"`).join(", ")} restart identity cascade`);
-    for (const t of BACKUP_TABLES) {
-      const rows = parsed.tables[t];
-      if (rows.length) await client.query(`insert into "${t}" select * from json_populate_recordset(null::"${t}", $1::json)`, [JSON.stringify(rows)]);
-      if (t !== "settings") await client.query(`select setval(pg_get_serial_sequence('"${t}"','id'), greatest((select coalesce(max(id),1) from "${t}"),1), (select count(*) > 0 from "${t}"))`);
-    }
-    await client.query("commit");
+    restoreTables(parsed.tables as Record<string, unknown[]>);
   } catch (e) {
-    await client.query("rollback");
     console.error("restore failed", e);
     return Response.json({ ok: false, error: "فشلت الاستعادة وتم التراجع عن كل التغييرات. بياناتك الحالية سليمة" }, { status: 500 });
-  } finally {
-    client.release();
   }
-  await db.execute(sql`select 1`);
+
   await logActivity("warn", "تمت استعادة نسخة احتياطية");
   return Response.json({ ok: true });
 }

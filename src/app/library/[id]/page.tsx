@@ -22,7 +22,7 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
     <BookDetail
       book={rows[0]}
       parts={parts.map(({ id, partNo, name, fromPage, toPage, pages }) => ({ id, partNo, name, fromPage, toPage, pages }))}
-      versions={versions.map((v) => ({ id: v.id, pages: v.pages, note: v.note, createdAt: v.createdAt.toISOString() })).reverse()}
+      versions={versions.map((v) => ({ id: v.id, pages: v.pages, note: v.note, createdAt: new Date(v.createdAt).toISOString() })).reverse()}
       opts={opts}
       cfg={pricingConfig(s)}
     />

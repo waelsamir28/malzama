@@ -31,7 +31,7 @@ export default async function PrintPage() {
         duplex: j.duplex,
         status: j.status,
         notes: j.notes,
-        createdAt: j.createdAt.toISOString(),
+        createdAt: new Date(j.createdAt).toISOString(),
       }))}
       books={bk}
       defaultPrinter={s.defaultPrinter}

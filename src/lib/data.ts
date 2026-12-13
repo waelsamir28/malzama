@@ -58,7 +58,7 @@ export async function getBookRows(where?: SQL): Promise<BookRow[]> {
       hasCover: sql<boolean>`${books.coverPath} is not null`,
       hasPdf: sql<boolean>`${books.pdfPath} is not null`,
       pages: books.pages,
-      partsCount: sql<number>`(select count(*)::int from ${bookParts} where ${bookParts.bookId} = ${books.id})`,
+      partsCount: sql<number>`(select count(*) from ${bookParts} where ${bookParts.bookId} = ${books.id})`,
       price: books.price,
       printNotes: books.printNotes,
       printCount: books.printCount,
@@ -76,8 +76,8 @@ export async function getBookRows(where?: SQL): Promise<BookRow[]> {
     .orderBy(desc(books.id));
   return rows.map(({ updatedAt, createdAt, ...r }) => ({
     ...r,
-    createdAt: createdAt.toISOString(),
-    v: updatedAt.getTime(),
+    createdAt: new Date(createdAt).toISOString(),
+    v: new Date(updatedAt).getTime(),
   }));
 }
 
@@ -85,7 +85,7 @@ export type Notice = { kind: "stock" | "late" | "unpaid"; text: string; href: st
 
 export async function getShellData() {
   const one = async (q: Promise<{ c: number }[]>) => (await q)[0]?.c ?? 0;
-  const cnt = sql<number>`count(*)::int`;
+  const cnt = sql<number>`count(*)`;
   const [bookCount, partCount, openOrders, basketCount, lowStock, lateOrders, unpaid] = await Promise.all([
     one(db.select({ c: cnt }).from(books)),
     one(db.select({ c: cnt }).from(bookParts)),
@@ -96,7 +96,7 @@ export async function getShellData() {
       db
         .select({ c: cnt })
         .from(orders)
-        .where(and(notInArray(orders.status, ["delivered", "cancelled"]), sql`${orders.dueDate} < current_date`)),
+        .where(and(notInArray(orders.status, ["delivered", "cancelled"]), sql`date(${orders.dueDate}) < date('now', 'localtime')`)),
     ),
     one(db.select({ c: cnt }).from(invoices).where(and(eq(invoices.status, "open"), sql`${invoices.paid} < ${invoices.total}`))),
   ]);

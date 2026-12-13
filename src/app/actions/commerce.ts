@@ -94,8 +94,8 @@ export async function checkoutBasket(input: {
   const discount = Math.min(Math.max(0, input.discount || 0), subtotal);
   const total = r2(subtotal - discount);
 
-  const orderId = await db.transaction(async (tx) => {
-    const [o] = await tx
+  const orderId = await db.transaction((tx) => {
+    const order = tx
       .insert(orders)
       .values({
         number: "tmp",
@@ -108,11 +108,13 @@ export async function checkoutBasket(input: {
         cost,
         notes: input.notes.trim() || null,
       })
-      .returning({ id: orders.id });
-    await tx.update(orders).set({ number: `ORD-${String(o.id).padStart(5, "0")}` }).where(eq(orders.id, o.id));
-    await tx.insert(orderItems).values(
+      .returning({ id: orders.id })
+      .get();
+    if (!order) throw new Error("تعذر إنشاء الطلب");
+    tx.update(orders).set({ number: `ORD-${String(order.id).padStart(5, "0")}` }).where(eq(orders.id, order.id)).run();
+    tx.insert(orderItems).values(
       lines.map((l) => ({
-        orderId: o.id,
+        orderId: order.id,
         bookId: l.it.bookId,
         partId: l.it.partId,
         title: l.title,
@@ -126,9 +128,9 @@ export async function checkoutBasket(input: {
         unitCost: l.c.costPerCopy,
         lineTotal: l.c.subtotal,
       })),
-    );
-    await tx.delete(basketItems);
-    return o.id;
+    ).run();
+    tx.delete(basketItems).run();
+    return order.id;
   });
   await logActivity("success", `طلب جديد ORD-${String(orderId).padStart(5, "0")} بإجمالي ${total}`);
   refreshAll();
@@ -191,13 +193,13 @@ export async function createPrintJob(v: { title: string; copies: number; pageRan
 export async function setPrintStatus(id: number, status: string): Promise<Result> {
   const [job] = await db.select().from(printJobs).where(eq(printJobs.id, id));
   if (!job) return { ok: false, error: "المهمة غير موجودة" };
-  await db.transaction(async (tx) => {
-    await tx.update(printJobs).set({ status, updatedAt: new Date() }).where(eq(printJobs.id, id));
+  await db.transaction((tx) => {
+    tx.update(printJobs).set({ status, updatedAt: new Date().toISOString() }).where(eq(printJobs.id, id)).run();
     // لا يُحتسب إلا عند التأكيد اليدوي بالاكتمال، ولا يُحتسب مرتين
     if (status === "completed" && job.status !== "completed" && job.bookId)
-      await tx.update(books).set({ printCount: sql`${books.printCount} + ${job.copies}` }).where(eq(books.id, job.bookId));
+      tx.update(books).set({ printCount: sql`${books.printCount} + ${job.copies}` }).where(eq(books.id, job.bookId)).run();
     if (job.status === "completed" && status !== "completed" && job.bookId)
-      await tx.update(books).set({ printCount: sql`greatest(${books.printCount} - ${job.copies}, 0)` }).where(eq(books.id, job.bookId));
+      tx.update(books).set({ printCount: sql`max(${books.printCount} - ${job.copies}, 0)` }).where(eq(books.id, job.bookId)).run();
   });
   await logActivity("info", `طباعة: ${job.title} ← ${status}`);
   refreshAll();
@@ -241,8 +243,8 @@ export async function createInvoice(v: {
   const paid = r2(Math.min(Math.max(0, v.paid || 0), total));
   if (v.kind === "credit" && !customerId) return { ok: false, error: "البيع الآجل يتطلب اختيار عميل" };
 
-  const id = await db.transaction(async (tx) => {
-    const [inv] = await tx
+  const id = await db.transaction((tx) => {
+    const invoice = tx
       .insert(invoices)
       .values({
         number: "tmp",
@@ -256,13 +258,15 @@ export async function createInvoice(v: {
         paid,
         notes: v.notes.trim() || null,
       })
-      .returning({ id: invoices.id });
-    await tx.update(invoices).set({ number: `INV-${String(inv.id).padStart(5, "0")}` }).where(eq(invoices.id, inv.id));
-    await tx.insert(invoiceItems).values(
-      lines.map((l) => ({ invoiceId: inv.id, description: l.description.trim(), qty: l.qty, unitPrice: l.unitPrice, total: r2(l.qty * l.unitPrice) })),
-    );
-    if (paid > 0) await tx.insert(payments).values({ invoiceId: inv.id, amount: paid, method: "cash", note: "دفعة عند الإنشاء" });
-    return inv.id;
+      .returning({ id: invoices.id })
+      .get();
+    if (!invoice) throw new Error("تعذر إنشاء الفاتورة");
+    tx.update(invoices).set({ number: `INV-${String(invoice.id).padStart(5, "0")}` }).where(eq(invoices.id, invoice.id)).run();
+    tx.insert(invoiceItems).values(
+      lines.map((l) => ({ invoiceId: invoice.id, description: l.description.trim(), qty: l.qty, unitPrice: l.unitPrice, total: r2(l.qty * l.unitPrice) })),
+    ).run();
+    if (paid > 0) tx.insert(payments).values({ invoiceId: invoice.id, amount: paid, method: "cash", note: "دفعة عند الإنشاء" }).run();
+    return invoice.id;
   });
   await logActivity("success", `فاتورة جديدة INV-${String(id).padStart(5, "0")} بإجمالي ${total}`);
   refreshAll();
@@ -276,10 +280,10 @@ export async function addPayment(invoiceId: number, amount: number, method: stri
   const remaining = r2(inv.total - inv.paid);
   if (!(amount > 0)) return { ok: false, error: "أدخل مبلغًا صحيحًا" };
   if (amount > remaining + 0.001) return { ok: false, error: `المبلغ أكبر من المتبقي (${remaining})` };
-  await db.transaction(async (tx) => {
-    await tx.insert(payments).values({ invoiceId, amount, method, note: note.trim() || null });
+  await db.transaction((tx) => {
+    tx.insert(payments).values({ invoiceId, amount, method, note: note.trim() || null }).run();
     const paid = r2(inv.paid + amount);
-    await tx.update(invoices).set({ paid, status: paid >= inv.total ? "paid" : "open" }).where(eq(invoices.id, invoiceId));
+    tx.update(invoices).set({ paid, status: paid >= inv.total ? "paid" : "open" }).where(eq(invoices.id, invoiceId)).run();
   });
   await logActivity("success", `دفعة ${amount} على الفاتورة ${inv.number}`);
   refreshAll();

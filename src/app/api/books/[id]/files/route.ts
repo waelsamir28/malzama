@@ -78,7 +78,7 @@ export async function POST(req: Request, ctx: Ctx) {
     await fs.promises.writeFile(path.join(DIRS.originals, `book-${bookId}-${stamp}.pdf`), buf);
     // الاحتفاظ بالنسخة السابقة كإصدار قابل للاستعادة
     if (book.pdfPath) await db.insert(bookVersions).values({ bookId, path: book.pdfPath, pages: book.pages, note: "نسخة سابقة" });
-    await db.update(books).set({ pdfPath: rel, pages, updatedAt: new Date() }).where(eq(books.id, bookId));
+    await db.update(books).set({ pdfPath: rel, pages, updatedAt: new Date().toISOString() }).where(eq(books.id, bookId));
     await logActivity("success", `${book.pdfPath ? "استبدال" : "ربط"} ملف PDF للكتاب: ${book.title} (${pages} صفحة)`);
     revalidatePath("/library");
     revalidatePath(`/library/${bookId}`);
@@ -92,7 +92,7 @@ export async function POST(req: Request, ctx: Ctx) {
     const name = `book-${bookId}-${stamp}${ext}`;
     await fs.promises.writeFile(path.join(DIRS.covers, name), buf);
     if (book.coverPath) fs.promises.unlink(resolveInData(book.coverPath)).catch(() => {});
-    await db.update(books).set({ coverPath: path.join("Documents", "Covers", name), updatedAt: new Date() }).where(eq(books.id, bookId));
+    await db.update(books).set({ coverPath: path.join("Documents", "Covers", name), updatedAt: new Date().toISOString() }).where(eq(books.id, bookId));
     revalidatePath("/library");
     revalidatePath(`/library/${bookId}`);
     return Response.json({ ok: true });
@@ -108,7 +108,7 @@ export async function DELETE(req: Request, ctx: Ctx) {
   if (!book) return Response.json({ ok: false }, { status: 404 });
   if (kind === "cover" && book.coverPath) {
     fs.promises.unlink(resolveInData(book.coverPath)).catch(() => {});
-    await db.update(books).set({ coverPath: null, updatedAt: new Date() }).where(eq(books.id, bookId));
+    await db.update(books).set({ coverPath: null, updatedAt: new Date().toISOString() }).where(eq(books.id, bookId));
   }
   revalidatePath("/library");
   revalidatePath(`/library/${bookId}`);

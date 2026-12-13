@@ -12,7 +12,7 @@ export default async function SuppliersPage() {
       phone: suppliers.phone,
       address: suppliers.address,
       notes: suppliers.notes,
-      itemsCount: sql<number>`(select count(*)::int from ${materials} where ${materials.supplierId} = ${suppliers.id})`,
+      itemsCount: sql<number>`(select count(*) from ${materials} where ${materials.supplierId} = ${suppliers.id})`,
       purchases: sql<number>`(select coalesce(sum(${stockMovements.totalCost}),0) from ${stockMovements} where ${stockMovements.supplierId} = ${suppliers.id} and ${stockMovements.kind} = 'purchase')`,
       paid: sql<number>`(select coalesce(sum(${stockMovements.paid}),0) from ${stockMovements} where ${stockMovements.supplierId} = ${suppliers.id} and ${stockMovements.kind} = 'purchase')`,
     })

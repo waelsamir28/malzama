@@ -14,7 +14,7 @@ export default async function CustomersPage() {
       notes: customers.notes,
       purchases: sql<number>`(select coalesce(sum(${invoices.total}),0) from ${invoices} where ${invoices.customerId} = ${customers.id} and ${invoices.status} <> 'cancelled')`,
       paid: sql<number>`(select coalesce(sum(${invoices.paid}),0) from ${invoices} where ${invoices.customerId} = ${customers.id} and ${invoices.status} <> 'cancelled')`,
-      invoicesCount: sql<number>`(select count(*)::int from ${invoices} where ${invoices.customerId} = ${customers.id})`,
+      invoicesCount: sql<number>`(select count(*) from ${invoices} where ${invoices.customerId} = ${customers.id})`,
     })
     .from(customers)
     .orderBy(customers.name);

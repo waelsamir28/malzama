@@ -32,10 +32,10 @@ export async function saveMaterial(
     await db.update(materials).set(data).where(eq(materials.id, id));
   } else {
     const qty = Math.max(0, v.openingQty || 0);
-    await db.transaction(async (tx) => {
-      const [m] = await tx.insert(materials).values({ ...data, quantity: qty }).returning({ id: materials.id });
-      if (qty > 0)
-        await tx.insert(stockMovements).values({ materialId: m.id, kind: "opening", qty, totalCost: qty * data.unitCost, paid: qty * data.unitCost, note: "رصيد افتتاحي" });
+    await db.transaction((tx) => {
+      const m = tx.insert(materials).values({ ...data, quantity: qty }).returning({ id: materials.id }).get();
+      if (qty > 0 && m)
+        tx.insert(stockMovements).values({ materialId: m.id, kind: "opening", qty, totalCost: qty * data.unitCost, paid: qty * data.unitCost, note: "رصيد افتتاحي" }).run();
     });
   }
   await logActivity("info", `${id ? "تعديل" : "إضافة"} صنف مخزون: ${data.name}`);
@@ -73,8 +73,8 @@ export async function addMovement(v: {
     delta = v.qty - m.quantity; // الجرد: الكمية المُدخلة هي الرصيد الفعلي
     if (delta === 0) return { ok: false, error: "الرصيد الفعلي مطابق للرصيد الدفتري" };
   }
-  await db.transaction(async (tx) => {
-    await tx.insert(stockMovements).values({
+  await db.transaction((tx) => {
+    tx.insert(stockMovements).values({
       materialId: m.id,
       supplierId: v.kind === "purchase" ? v.supplierId ?? m.supplierId : null,
       kind: v.kind,
@@ -82,14 +82,14 @@ export async function addMovement(v: {
       totalCost: v.kind === "purchase" ? Math.max(0, v.totalCost) : 0,
       paid: v.kind === "purchase" ? Math.min(Math.max(0, v.paid), Math.max(0, v.totalCost)) : 0,
       note: v.note.trim() || null,
-    });
-    await tx
-      .update(materials)
+    }).run();
+    tx.update(materials)
       .set({
         quantity: sql`${materials.quantity} + ${delta}`,
         ...(v.kind === "purchase" && v.totalCost > 0 ? { unitCost: Math.round((v.totalCost / v.qty) * 100) / 100 } : {}),
       })
-      .where(eq(materials.id, m.id));
+      .where(eq(materials.id, m.id))
+      .run();
   });
   await logActivity("info", `حركة مخزون (${v.kind}) على ${m.name}`);
   refresh();

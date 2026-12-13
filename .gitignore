@@ -1,0 +1,24 @@
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+.turbo/
+coverage/
+dist/
+release/
+win-unpacked/
+*.log
+.DS_Store
+
+# Local Windows/Linux data. Keep backups out of future commits; existing tracked
+# manual backup files remain part of the current repository history.
+MALZAMA-DATA/Backups/
+MALZAMA-DATA/Documents/
+MALZAMA-DATA/Thumbnails/
+MALZAMA-DATA/Temp/
+MALZAMA-DATA/Logs/
+MALZAMA-DATA/Exports/
+MALZAMA-DATA/*.sqlite
+MALZAMA-DATA/*.sqlite-*
+MALZAMA-DATA/*.db
+MALZAMA-DATA/*.db-*

@@ -22,6 +22,8 @@ copyDirectory(path.join(root, "drizzle"), path.join(standalone, "drizzle"));
 // The packaged app always receives a writable user-data path from Electron.
 // Do not ship developer databases or backup files that output tracing may have copied.
 fs.rmSync(path.join(standalone, "MALZAMA-DATA"), { recursive: true, force: true });
+// Next emits a trace-only symlink here; electron-builder's Windows archiver cannot package it.
+fs.rmSync(path.join(standalone, ".next", "node_modules"), { recursive: true, force: true });
 
 // Ensure the native SQLite addon and its runtime dependencies are in the traced server package.
 const runtimeModules = ["better-sqlite3", "node-addon-api"];

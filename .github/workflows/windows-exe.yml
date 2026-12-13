@@ -47,7 +47,18 @@ jobs:
         run: npm run prepare:standalone
 
       - name: Create Windows installer EXE
-        run: npx electron-builder --win nsis --x64 --publish never
+        shell: pwsh
+        run: |
+          $logPath = Join-Path $env:RUNNER_TEMP "electron-builder.log"
+          npx electron-builder --win nsis --x64 --publish never 2>&1 | Tee-Object -FilePath $logPath
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0) {
+            Get-Content $logPath -Tail 30 | ForEach-Object {
+              $message = $_.Replace("%", "%25").Replace("`r", "").Replace("`n", "%0A")
+              Write-Output "::error::$message"
+            }
+            exit $buildExitCode
+          }
 
       - name: Upload the downloadable installer
         uses: actions/upload-artifact@v4

@@ -34,6 +34,11 @@ for (const name of runtimeModules) {
   copyDirectory(source, destination);
 }
 
+// The standalone server imports Next.js at runtime; fail here rather than ship a broken installer.
+if (!fs.existsSync(path.join(standalone, "node_modules", "next", "package.json"))) {
+  throw new Error("Next.js runtime package is missing from the standalone output.");
+}
+
 const nodeRuntime = path.join(standalone, "node.exe");
 fs.copyFileSync(process.execPath, nodeRuntime);
 const sqliteBinary = path.join(standalone, "node_modules", "better-sqlite3", "prebuilds", "win32-x64.node");
